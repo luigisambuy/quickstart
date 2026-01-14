@@ -13,7 +13,8 @@ setup(
     description="A CLI tool to integrate Devin with GitHub Issues for automated issue scoping and execution",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    packages=find_packages(),
+    packages=["devin_github_integration"],
+    package_dir={"devin_github_integration": "."},
     python_requires=">=3.8",
     install_requires=[
         "requests>=2.28.0",
