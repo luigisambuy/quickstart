@@ -12,15 +12,16 @@ This integration provides three main capabilities:
 
 ## Installation
 
+From the repository root:
+
 ```bash
-cd devin_github_integration
 pip install -e .
 ```
 
-Or install dependencies directly:
+Or install the requests dependency directly:
 
 ```bash
-pip install -r requirements.txt
+pip install requests>=2.28.0
 ```
 
 ## Configuration
