@@ -88,6 +88,26 @@ devin-issues execute 42
 devin-issues execute 42 --wait
 ```
 
+### Execute with Private Repository Workflow
+
+For working on issues from public repositories while keeping your work private:
+
+```bash
+# Work on an issue from a public repo, but create PR on your private repo
+devin-issues execute 42 --source-repo facebook/react --private-repo myuser/my-private-repo
+```
+
+This workflow:
+1. Clones the public source repository (e.g., `facebook/react`)
+2. Creates a feature branch for the fix
+3. Pushes the branch to your private repository
+4. Creates a PR on your private repository (not the public one)
+
+This is useful when you want to:
+- Work on open source issues privately before contributing upstream
+- Test fixes in your own environment first
+- Keep your work-in-progress hidden until ready
+
 ### Check Session Status
 
 ```bash

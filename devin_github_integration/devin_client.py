@@ -234,6 +234,132 @@ Issue URL: {issue.url}
             output=output,
         )
 
+    def trigger_private_repo_execution(
+        self,
+        issue: GitHubIssue,
+        source_repo: str,
+        private_repo: str,
+        scoping_result: Optional[ScopingResult] = None,
+        wait: bool = False,
+    ) -> ExecutionResult:
+        """Trigger an execution session that works on a private repo.
+
+        This workflow:
+        1. Clones the public source repo
+        2. Pushes to the user's private repo
+        3. Creates a branch and implements the fix
+        4. Creates a PR on the private repo (not the public source)
+
+        Args:
+            issue: The GitHub issue to complete
+            source_repo: The public source repository (owner/repo format)
+            private_repo: The private repository to push to (owner/repo format)
+            scoping_result: Optional scoping result to use as context
+            wait: Whether to wait for the session to complete
+
+        Returns:
+            ExecutionResult object
+        """
+        structured_output_schema = """{
+    "status": "in_progress",
+    "completed_steps": ["Step 1 completed", "Step 2 completed"],
+    "pr_url": "https://github.com/owner/repo/pull/123",
+    "issues_encountered": ["Issue 1", "Issue 2"]
+}"""
+
+        action_plan_context = ""
+        if scoping_result and scoping_result.action_plan:
+            action_plan_context = f"""
+## Action Plan from Scoping
+
+The following action plan was created during scoping (confidence: {scoping_result.confidence_score}%):
+
+{chr(10).join(f"- {step}" for step in scoping_result.action_plan)}
+
+Files to modify: {', '.join(scoping_result.files_to_modify) if scoping_result.files_to_modify else 'TBD'}
+
+Potential blockers: {', '.join(scoping_result.potential_blockers) if scoping_result.potential_blockers else 'None identified'}
+"""
+
+        prompt = f"""Complete the following GitHub issue by implementing the required changes in a PRIVATE repository workflow.
+
+## Issue #{issue.number}: {issue.title}
+
+{issue.body}
+{action_plan_context}
+---
+
+## IMPORTANT: Private Repository Workflow
+
+You must follow this specific workflow to keep the work private:
+
+1. **Clone the public source repository**:
+   ```bash
+   git clone https://github.com/{source_repo}.git
+   cd $(basename {source_repo})
+   ```
+
+2. **Add the private repository as a remote**:
+   ```bash
+   git remote add private https://github.com/{private_repo}.git
+   ```
+
+3. **Create a feature branch**:
+   ```bash
+   git checkout -b fix/issue-{issue.number}
+   ```
+
+4. **Implement the required changes** following the action plan
+
+5. **Push to the PRIVATE repository** (not the public source):
+   ```bash
+   git push private fix/issue-{issue.number}
+   ```
+
+6. **Create a pull request on the PRIVATE repository** ({private_repo})
+   - The PR should be created on {private_repo}, NOT on {source_repo}
+   - This keeps the work private until the user is ready to contribute upstream
+
+## Your Task
+
+1. Follow the private repository workflow above exactly
+2. Implement the fix for the issue
+3. Write tests if applicable
+4. Create a PR on the PRIVATE repo: {private_repo}
+5. Update the structured output with your progress
+
+Please update the structured output as you work in this format:
+{structured_output_schema}
+
+Important: Update the structured output immediately whenever you:
+- Complete a step
+- Encounter an issue
+- Create a PR
+
+Source Repository (public): {source_repo}
+Private Repository (for PR): {private_repo}
+Issue URL: {issue.url}
+"""
+
+        title = f"[Private] Issue #{issue.number}: {issue.title[:40]}"
+        response = self._create_session(prompt, title)
+
+        session_id = response["session_id"]
+        session_url = response["url"]
+
+        if wait:
+            final_session = self.wait_for_session(session_id)
+            output = final_session.structured_output or {}
+        else:
+            output = {}
+
+        return ExecutionResult.from_structured_output(
+            issue_number=issue.number,
+            session_id=session_id,
+            session_url=session_url,
+            output=output,
+        )
+
     def send_message(self, session_id: str, message: str) -> dict:
         """Send a message to an active session.
 

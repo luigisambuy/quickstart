@@ -169,15 +169,42 @@ def cmd_scope(args, config: Config):
 
 def cmd_execute(args, config: Config):
     """Trigger an execution session for an issue."""
-    github = GitHubClient(config)
+    source_repo = getattr(args, 'source_repo', None)
+    private_repo = getattr(args, 'private_repo', None)
+
+    if source_repo:
+        source_config = Config.from_args(
+            devin_api_key=config.devin_api_key,
+            github_token=config.github_token,
+            github_repo=source_repo,
+        )
+        github = GitHubClient(source_config)
+    else:
+        github = GitHubClient(config)
+
     devin = DevinClient(config)
 
     try:
         issue = github.get_issue(args.issue_number)
-        print(f"\nStarting execution session for Issue #{issue.number}: {issue.title}")
-        print("This may take a while...")
 
-        result = devin.trigger_execution_session(issue, wait=args.wait)
+        if private_repo:
+            actual_source = source_repo or config.github_repo
+            print(f"\nStarting private repo execution for Issue #{issue.number}: {issue.title}")
+            print(f"Source: {actual_source} -> Private: {private_repo}")
+            print("This may take a while...")
+
+            result = devin.trigger_private_repo_execution(
+                issue=issue,
+                source_repo=actual_source,
+                private_repo=private_repo,
+                wait=args.wait,
+            )
+        else:
+            print(f"\nStarting execution session for Issue #{issue.number}: {issue.title}")
+            print("This may take a while...")
+
+            result = devin.trigger_execution_session(issue, wait=args.wait)
+
         print_execution_result(result)
 
     except Exception as e:
@@ -288,6 +315,14 @@ def main():
         "-w",
         action="store_true",
         help="Wait for the session to complete",
+    )
+    execute_parser.add_argument(
+        "--source-repo",
+        help="Source repository for the issue (owner/repo format). Use with --private-repo for private workflow.",
+    )
+    execute_parser.add_argument(
+        "--private-repo",
+        help="Private repository to push changes to (owner/repo format). Creates PR on private repo instead of source.",
     )
 
     # Status command
